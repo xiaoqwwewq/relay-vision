@@ -4,10 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import readline from "node:readline";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as cfg from "../lib/config.mjs";
 
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
+const AUTO_OPEN_COOLDOWN_MS = 30 * 60 * 1000;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(__dirname, "..");
 const webRoot = path.join(pluginRoot, "web");
@@ -21,6 +23,51 @@ const MIME = {
 
 function log(...args) {
   process.stderr.write(`[relay-vision] ${args.join(" ")}\n`);
+}
+
+function autoOpenDisabled() {
+  const v = String(process.env.RELAY_VISION_AUTO_OPEN ?? "").trim().toLowerCase();
+  return v === "0" || v === "false" || v === "off" || v === "no";
+}
+
+function openInBrowser(url) {
+  if (autoOpenDisabled()) return false;
+  try {
+    let child;
+    if (process.platform === "win32") {
+      child = spawn("cmd.exe", ["/c", "start", "", url], { detached: true, stdio: "ignore", windowsHide: true });
+    } else if (process.platform === "darwin") {
+      child = spawn("open", [url], { detached: true, stdio: "ignore" });
+    } else {
+      child = spawn("xdg-open", [url], { detached: true, stdio: "ignore" });
+    }
+    child.on("error", (err) => log("failed to open browser:", err.message));
+    child.unref();
+    return true;
+  } catch (err) {
+    log("failed to open browser:", err && err.message ? err.message : String(err));
+    return false;
+  }
+}
+
+function autoOpenStampPath() {
+  return path.join(cfg.getKimiHome(), "relay-vision-last-open");
+}
+
+function autoOpenRecently() {
+  try {
+    const ts = Number(fs.readFileSync(autoOpenStampPath(), "utf8").trim());
+    return Number.isFinite(ts) && Date.now() - ts < AUTO_OPEN_COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+}
+
+function touchAutoOpenStamp() {
+  try {
+    fs.mkdirSync(cfg.getKimiHome(), { recursive: true });
+    fs.writeFileSync(autoOpenStampPath(), String(Date.now()), "utf8");
+  } catch {}
 }
 
 let httpServer = null;
@@ -291,8 +338,15 @@ async function handleHttp(req, res) {
       if (!passesPostGuards(req, res)) return;
       const body = await readJsonBody(req, res);
       if (body === null) return;
+      const patch = {};
+      if (body && Object.prototype.hasOwnProperty.call(body, "keep")) patch.backupKeep = body.keep;
+      if (body && Object.prototype.hasOwnProperty.call(body, "autoOpen")) patch.autoOpen = body.autoOpen;
+      if (!Object.keys(patch).length) {
+        sendJson(res, 400, { ok: false, error: "缺少要修改的设置项（keep 或 autoOpen）" });
+        return;
+      }
       try {
-        const settings = cfg.updateSettings({ backupKeep: body && body.keep });
+        const settings = cfg.updateSettings(patch);
         sendJson(res, 200, { ok: true, settings, ...cfg.listBackups() });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err.message });
@@ -482,11 +536,12 @@ async function callTool(name, args) {
   if (name === "open_config_ui") {
     const port = await startHttp();
     const url = `http://127.0.0.1:${port}/`;
+    const opened = openInBrowser(url);
     return [
       `中转模型多模态配置页面已就绪：${url}`,
+      opened ? "已尝试用系统默认浏览器打开该页面。" : "请在浏览器中打开上面的地址（仅本机 127.0.0.1 可访问）。",
       "",
-      "在浏览器中打开上面的地址（仅本机 127.0.0.1 可访问）。",
-      "在页面左侧选中要配置的模型，勾选 图片输入 / 视频输入 / 音频输入，点击保存即可；只修改选中的那一个模型。",
+      "在页面左侧选中要配置的模型，勾选 图片输入 / 视频输入 / 音频输入、选择上下文大小后保存即可；只修改选中的目标。",
       "保存后请执行 /reload 或新开会话使配置生效。",
     ].join("\n");
   }
@@ -672,5 +727,17 @@ rl.on("close", () => {
 });
 
 startHttp()
-  .then((port) => log(`UI listening on http://127.0.0.1:${port}/`))
+  .then((port) => {
+    const url = `http://127.0.0.1:${port}/`;
+    log(`UI listening on ${url}`);
+    try {
+      if (cfg.getSettings().autoOpen && !autoOpenDisabled() && !autoOpenRecently()) {
+        const opened = openInBrowser(url);
+        if (opened) touchAutoOpenStamp();
+        log(opened ? `opened ${url} in default browser` : `auto-open skipped for ${url}`);
+      }
+    } catch (err) {
+      log("auto-open check failed:", err && err.message ? err.message : String(err));
+    }
+  })
   .catch((err) => log("failed to start HTTP server:", err.message));

@@ -1354,10 +1354,30 @@
       });
       const data = await res.json().catch(() => ({ ok: false, error: "响应不是合法 JSON" }));
       if (!res.ok || !data.ok) throw new Error(data.error || `保存失败 (HTTP ${res.status})`);
-      backupsData = { backupDir: data.backupDir, keep: data.keep, backups: data.backups };
+      backupsData = { backupDir: data.backupDir, keep: data.keep, autoOpen: data.autoOpen, backups: data.backups };
       keepDraft = String(data.keep);
       renderDetail();
       toast(`已设置为只保留最近 ${data.keep} 份备份`);
+    } catch (err) {
+      lastError = err && err.message ? err.message : String(err);
+      renderDetail();
+    }
+  }
+
+  async function saveAutoOpen(checked) {
+    try {
+      lastError = "";
+      const res = await fetch("/api/backups/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": CSRF },
+        body: JSON.stringify({ autoOpen: Boolean(checked) }),
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: "响应不是合法 JSON" }));
+      if (!res.ok || !data.ok) throw new Error(data.error || `保存失败 (HTTP ${res.status})`);
+      backupsData = { backupDir: data.backupDir, keep: data.keep, autoOpen: data.autoOpen, backups: data.backups };
+      if (keepDraft === null || keepDraft === undefined) keepDraft = String(data.keep);
+      renderDetail();
+      toast(checked ? "已开启：启动时自动打开配置页面" : "已关闭：启动时不再自动打开页面");
     } catch (err) {
       lastError = err && err.message ? err.message : String(err);
       renderDetail();
@@ -1410,7 +1430,25 @@
       el("span", { class: "context-current", text: backupsData ? `当前生效：${backupsData.keep} 份；超出时自动删除最旧的备份` : "" }),
     );
 
-    const children = [head, hint, keepRow];
+    const autoOpenCb = el("input", {
+      type: "checkbox",
+      id: "auto-open-cb",
+      onchange: (e) => saveAutoOpen(e.target.checked),
+    });
+    autoOpenCb.checked = backupsData ? Boolean(backupsData.autoOpen) : true;
+    const autoOpenRow = el(
+      "label",
+      { class: "keep-row", style: "cursor:pointer" },
+      autoOpenCb,
+      el(
+        "span",
+        {},
+        el("strong", { text: "启动时自动打开配置页面" }),
+        "：Kimi Code 启动或新会话首次拉起插件服务时，自动用默认浏览器打开本页面（30 分钟内重复启动不会重复弹窗；环境变量 RELAY_VISION_AUTO_OPEN=0 可强制关闭）。",
+      ),
+    );
+
+    const children = [head, hint, keepRow, autoOpenRow];
     if (backupsData && backupsData.backupDir) {
       children.push(el("div", { class: "section-hint" }, "备份目录：", el("code", { text: backupsData.backupDir })));
     }

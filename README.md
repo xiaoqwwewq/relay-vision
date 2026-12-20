@@ -33,7 +33,7 @@
 或使用打包好的 zip：
 
 ```
-/plugins install https://your-host/relay-vision-1.2.0.zip
+/plugins install https://your-host/relay-vision-1.3.0.zip
 ```
 
 或 GitHub 仓库：
@@ -50,12 +50,21 @@
 
 ## 使用方法
 
-在 Kimi Code 里任选一种方式打开页面：
+### 最省事：服务启动时自动打开
 
-- 输入斜杠命令：`/relay-vision:ui`
+插件安装后执行一次 `/reload` 或新开会话，之后**每次 Kimi Code 启动或新会话首次拉起插件服务时，会自动用系统默认浏览器打开配置页面**（地址固定为 `http://127.0.0.1:17321/`，端口被占用会顺延）。为了不打扰，30 分钟内重复启动不会重复弹窗。
+
+- 不想自动弹：页面「备份与恢复」里取消勾选“启动时自动打开配置页面”，或设置环境变量 `RELAY_VISION_AUTO_OPEN=0`
+- 浏览器关掉了想再开：直接访问收藏的 `http://127.0.0.1:17321/`，或输入 `/relay-vision:ui`（会再次弹出浏览器），或对 AI 说“打开中转模型多模态与上下文配置页面”
+
+### 手动打开方式
+
+- 斜杠命令：`/relay-vision:ui` —— 调用 `open_config_ui` 工具，**自动用默认浏览器打开页面**，同时在对话里返回网址
 - 或直接对 AI 说：**“打开中转模型多模态与上下文配置页面”**
+- 或者在浏览器里直接打开/收藏固定地址 `http://127.0.0.1:17321/`（仅本机可访问；只要 Kimi Code 正在运行且插件 MCP 服务已启动就能访问）
+- Kimi Code 的 `/plugins` 详情页里也附了 `tryPrompts`（如“打开中转模型多模态与上下文配置页面”），点击后由 AI 调用 `open_config_ui` 弹出页面
 
-AI 会调用插件的 MCP 工具 `open_config_ui`，返回一个类似 `http://127.0.0.1:17321/` 的网址。在浏览器打开它（仅本机可访问）。
+> 说明：Kimi Code 的插件清单目前不支持在 `/plugins` 面板里放自定义按钮或自定义设置页，所以“按钮”是通过启动自动打开、斜杠命令/菜单、固定网址收藏和 tryPrompts 来实现的。
 
 ### 单个模型
 
@@ -101,6 +110,7 @@ AI 会调用插件的 MCP 工具 `open_config_ui`，返回一个类似 `http://1
 - **恢复**：点击某条备份的 **恢复** → 弹窗确认 → 先把**当前**配置自动备份一份（`pre-restore`）→ 用备份内容**整份覆盖**当前 `config.toml` → 校验能正常解析 → 重新读取状态并提示 `/reload` 或新开会话。恢复动作本身也能通过 `pre-restore` 备份撤回；正在恢复的那份备份在清理时受保护，不会被删掉。
 - **手动删除**：每条备份有 **删除** 按钮，确认后删除该备份文件（不可恢复）。
 - **保留策略**：可设置“只保留最近 N 份备份”（1–500，默认 20，保存在 `~/.kimi-code/relay-vision-settings.json`）。每次新建备份后自动清理超出 N 份的最旧备份；把 N 调小会立即触发清理。手动删除会直接删掉对应文件，不要求它是最旧的。
+- **启动自动打开**：同一个面板里可勾选/取消“启动时自动打开配置页面”（存为 `autoOpen`，默认开启）；环境变量 `RELAY_VISION_AUTO_OPEN=0` 可强制关闭。自动打开后 30 分钟内重复启动不会重复弹窗。
 
 ## 写入内容示例
 
@@ -150,7 +160,8 @@ capabilities = [ "tool_use", "thinking", "image_in" ]
 ## 备份与回滚（文件位置）
 
 - 备份目录：`~/.kimi-code/backups/`（若设置了 `KIMI_CODE_HOME`，则是 `$KIMI_CODE_HOME/backups/`）
-- 保留策略设置：`~/.kimi-code/relay-vision-settings.json`（`{ "backupKeep": 20 }`）
+- 保留策略与自动打开设置：`~/.kimi-code/relay-vision-settings.json`（如 `{ "backupKeep": 20, "autoOpen": true }`）
+- 自动打开节流时间戳：`~/.kimi-code/relay-vision-last-open`
 - 也可以在命令行手动回滚：
 
 ```powershell
@@ -170,7 +181,7 @@ Copy-Item ~/.kimi-code/backups/config.toml.2026-12-20T11-30-00-000Z.delete.bak ~
 
 | 工具 | 说明 |
 | --- | --- |
-| `open_config_ui` | 启动/复用本地 Web 页面并返回 URL |
+| `open_config_ui` | 启动/复用本地 Web 页面，自动用默认浏览器打开，并返回 URL |
 | `list_models` | 只读列出 provider、模型及当前生效的 `max_context_size` 与 capabilities |
 | `batch_update_models` | 批量修改指定 `aliases` 的 `context_size` 和/或 `image_in`/`video_in`/`audio_in`（可选 `write_overrides`），一次写入、写前自动备份 |
 | `set_model_capabilities` | 只修改指定 `alias` 一个模型的多模态能力（可选 `write_overrides`） |
@@ -229,6 +240,7 @@ relay-vision/
 
 - **AI 说找不到 `open_config_ui` 工具**：插件安装后需要 `/reload` 或新会话；再检查 `/plugins mcp enable relay-vision relay-vision` 是否启用。
 - **提示 MCP 服务启动失败 / 找不到 node**：确认 `node --version` ≥ 18，并确保安装 Kimi Code 的用户 PATH 里能找到 `node`。
+- **每次都要手动启动太麻烦**：升级到 1.3.0 后，插件服务启动时会自动用默认浏览器打开页面（30 分钟内不重复弹）；也可以直接收藏 `http://127.0.0.1:17321/`，只要 Kimi Code 开着就能点开。不想自动弹可在「备份与恢复」里取消“启动时自动打开配置页面”，或设置 `RELAY_VISION_AUTO_OPEN=0`。
 - **页面打不开**：默认端口 17321 被占用时会顺延，请用 `/relay-vision:ui` 或问 AI 返回的实际地址；页面 token 每次服务启动都会更换，服务重启后刷新一下页面。
 - **改了配置但发图仍被替换**：配置改动只在 `/reload` 或新会话后生效；另外确认上游中转接口本身真的支持 `image_url`（可用一张纯色测试图验证）。
 - **改完 provider 的 base_url 后连不上**：用备份恢复（页面“备份与恢复”里找到 `provider-edit` 之前的那份备份恢复，或恢复 `pre-restore`），然后 `/reload`。

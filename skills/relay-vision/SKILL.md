@@ -12,7 +12,7 @@ Kimi Code sends images to a model only when the model's `capabilities` in `~/.ki
 
 | Tool | Arguments | Effect |
 | --- | --- | --- |
-| `open_config_ui` | none | Starts the local web panel and returns its URL (`http://127.0.0.1:17321/` by default) |
+| `open_config_ui` | none | Starts the local web panel, opens it in the system default browser, and returns its URL (`http://127.0.0.1:17321/` by default) |
 | `list_models` | none | Lists providers and models with their current `max_context_size` and capabilities |
 | `batch_update_models` | `aliases` (array of exact model aliases), optional `context_size` (integer tokens), optional `image_in` / `video_in` / `audio_in` booleans, optional `write_overrides` boolean | Updates context size and/or capabilities of exactly those models in one write |
 | `set_model_capabilities` | `alias`, optional `image_in` / `video_in` / `audio_in`, optional `write_overrides` | Updates capabilities of one model only |
@@ -25,6 +25,8 @@ Kimi Code sends images to a model only when the model's `capabilities` in `~/.ki
 Common context presets: 4096 (4K), 8192 (8K), 16384 (16K), 32768 (32K), 65536 (64K), 131072 (128K), 200000 (200K), 256000 (256K), 524288 (512K), 1000000 (1M). Any positive integer up to 1,000,000,000 is accepted.
 
 Backups live in `~/.kimi-code/backups/` as `config.toml.<stamp>.<reason>.bak` with reason in `model-save`, `batch-update`, `delete`, `provider-edit`, `pre-restore` (older `config.toml.<stamp>.bak` files are shown as "legacy"). Only the most recent N backups are kept (default 20, configurable 1–500 in the page / settings file); the backup currently being restored is never pruned during the restore.
+
+By default the plugin service auto-opens the page in the default browser when it starts (cooldown 30 minutes; toggle `autoOpen` in the page, or set `RELAY_VISION_AUTO_OPEN=0` to disable). The page is always at `http://127.0.0.1:17321/` (or the next free port) while the plugin MCP server is running, so the user can also just bookmark it.
 
 ## Rules
 
