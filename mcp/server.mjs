@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as cfg from "../lib/config.mjs";
 
-const VERSION = "1.3.1";
+const VERSION = "1.4.0";
 const AUTO_OPEN_COOLDOWN_MS = 30 * 60 * 1000;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(__dirname, "..");
@@ -105,6 +105,55 @@ function probeRelayVision(port, timeoutMs = 700) {
   });
 }
 
+function requestShutdown(port, timeoutMs = 800) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        resolve(v);
+      }
+    };
+    const ac = new AbortController();
+    const timer = setTimeout(() => {
+      try {
+        ac.abort();
+      } catch {}
+      finish(false);
+    }, timeoutMs);
+    fetch(`http://127.0.0.1:${port}/api/shutdown`, {
+      method: "POST",
+      headers: { "x-relay-vision-shutdown": "1" },
+      signal: ac.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return finish(false);
+        try {
+          const data = await res.json();
+          finish(Boolean(data && data.ok));
+        } catch {
+          finish(false);
+        }
+      })
+      .catch(() => finish(false));
+  });
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitPortReleased(port, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const h = await probeRelayVision(port, 250);
+    if (!h) return true;
+    await sleep(80);
+  }
+  return false;
+}
+
 function tryListen(port) {
   return new Promise((resolve) => {
     const srv = http.createServer(handleHttp);
@@ -175,7 +224,18 @@ function startHttp() {
           log(`reusing existing relay-vision v${existing.version} UI on port ${port} (pid ${existing.pid})`);
           return finalize(port, true, existing.pid);
         }
-        log(`port ${port} is held by relay-vision v${existing.version} (pid ${existing.pid}), trying next port`);
+        log(`port ${port} is held by relay-vision v${existing.version} (pid ${existing.pid}), requesting takeover`);
+        const took = await requestShutdown(port);
+        if (took) {
+          await waitPortReleased(port, 1800);
+          const rebound = await tryListen(port);
+          if (rebound) {
+            httpServer = rebound;
+            log(`took over port ${port} from relay-vision v${existing.version}`);
+            return finalize(port, false);
+          }
+        }
+        log(`could not take over port ${port} from v${existing.version}, trying next port`);
         continue;
       }
       const bound = await tryListen(port);
@@ -309,7 +369,30 @@ async function handleHttp(req, res) {
     }
 
     if (req.method === "GET" && pathname === "/api/health") {
-      sendJson(res, 200, { ok: true, name: "relay-vision", version: VERSION, pid: process.pid });
+      sendJson(res, 200, {
+        ok: true,
+        name: "relay-vision",
+        version: VERSION,
+        pid: process.pid,
+        port: httpPort,
+        url: `http://127.0.0.1:${httpPort}/`,
+      });
+      return;
+    }
+
+    if (req.method === "POST" && pathname === "/api/shutdown") {
+      if (req.headers["x-relay-vision-shutdown"] !== "1") {
+        sendJson(res, 403, { ok: false, error: "forbidden" });
+        return;
+      }
+      sendJson(res, 200, { ok: true, shuttingDown: true, pid: process.pid, version: VERSION });
+      setTimeout(() => {
+        try {
+          if (httpServer) httpServer.close();
+        } catch {}
+        cleanupPortFile();
+        process.exit(0);
+      }, 60);
       return;
     }
 

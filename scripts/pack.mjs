@@ -24,6 +24,8 @@ const INCLUDE = [
   "lib",
   "web",
   "scripts",
+  "open-ui.cmd",
+  "open-ui.sh",
 ];
 
 function copyRecursive(src, dest) {

@@ -33,7 +33,7 @@
 或使用打包好的 zip：
 
 ```
-/plugins install https://your-host/relay-vision-1.3.1.zip
+/plugins install https://your-host/relay-vision-1.4.0.zip
 ```
 
 或 GitHub 仓库：
@@ -49,6 +49,16 @@
 3. 插件会在 MCP 服务启动时自动监听 `http://127.0.0.1:17321/`（端口被占用会自动顺延到 17322~17341，以工具返回的地址为准）。
 
 ## 使用方法
+
+### 怎么知道当前是哪个地址/端口
+
+插件服务可能跑在 17321、17322 或系统临时端口上，不用记，用下面任意一种方式：
+
+- **双击 `open-ui.cmd`**（Windows，在插件目录；macOS/Linux 用 `./open-ui.sh`）：自动探测当前运行的 relay-vision 实例并打开默认浏览器。只想知道地址不打开浏览器：`node scripts/open-ui.mjs --print`
+- **看页面顶栏**：页面右上角直接显示 `v1.4.0 · 端口 17321`
+- **看状态文件**：`~/.kimi-code/relay-vision-port`，里面有 `{ port, url, pid, version }`
+- **问 AI / 命令**：`/relay-vision:ui` 或“打开中转模型多模态与上下文配置页面”，返回并自动打开实际地址
+- 新版本启动时如果发现 17321 被**旧版本** relay-vision 占着，会请旧实例退出并**自动接管 17321**（旧版本不支持让位时才会顺延到下一个端口）
 
 ### 最省事：服务启动时自动打开
 
@@ -173,8 +183,9 @@ Copy-Item ~/.kimi-code/backups/config.toml.2026-12-20T11-30-00-000Z.delete.bak ~
 
 - 首选 `http://127.0.0.1:17321/`。启动时先探测这个端口：
   - 如果上面跑着**同版本**的 relay-vision 配置页面（比如另一个 Kimi Code 会话已经启动了插件服务），直接**复用**它的地址，不会再起第二个 HTTP 服务；
-  - 如果被**其他程序**占用，或者上面是**旧版本**的 relay-vision 实例，自动顺延尝试 `17322`、`17323` … 一直到 `17341`；
-  - 如果 17321~17341 全被占用，就请操作系统分配一个临时空闲端口（端口号不固定，以 `open_config_ui` 返回的地址 / 自动弹出的浏览器地址为准）。
+  - 如果上面是**旧版本** relay-vision 实例：先请求旧实例让出端口（`/api/shutdown`）并**接管该端口**；旧实例不支持让位时才顺延到下一个端口；
+  - 如果被**其他程序**占用，自动顺延尝试 `17322`、`17323` … 一直到 `17341`；
+  - 如果 17321~17341 全被占用，就请操作系统分配一个临时空闲端口（端口号不固定，以 `open_config_ui` 返回的地址 / 自动弹出的浏览器地址 / `open-ui.cmd` 探测结果为准）。
 - 实际地址会写在 `~/.kimi-code/relay-vision-port`（`{ port, url, pid, version, reused }`），也可以随时问 AI“打开中转模型多模态与上下文配置页面”拿到当前地址。
 - 也可以先用环境变量 `RELAY_VISION_PORT=18000` 指定起始端口（插件服务继承 Kimi Code 进程的环境变量）。
 - 更新插件后如果发现地址变成了 17322/17323：通常是旧版本会话留下的 relay-vision 实例还占着 17321。彻底退出并重启 Kimi Code（或结束旧会话）后，新版会重新占用 17321；新版之间会自动复用同一个地址，不再堆积。
@@ -242,6 +253,8 @@ relay-vision/
 ├── lib/config.mjs          # config.toml 解析、定点编辑、上下文/能力批量更新、provider 编辑、删除、备份/恢复/保留策略、校验
 ├── web/                    # 配置页面（index.html / app.js / style.css）
 ├── scripts/pack.mjs        # 打包 zip
+├── scripts/open-ui.mjs     # 查找并打开当前配置页面（--print 只打印地址）
+├── open-ui.cmd / open-ui.sh # 双击启动脚本（Windows / macOS·Linux）
 ├── package.json
 ├── LICENSE
 └── README.md

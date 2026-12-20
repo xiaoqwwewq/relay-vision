@@ -160,6 +160,12 @@
     modelByAlias = new Map(models.map((m) => [m.alias, m]));
     $("#config-path").textContent = data.configPath || "";
     $("#config-path").title = data.configPath || "";
+    const infoEl = $("#server-info");
+    if (infoEl) {
+      infoEl.textContent = data.version ? `v${data.version} · 端口 ${data.port}` : "";
+      infoEl.title = data.version ? `relay-vision v${data.version}，当前监听 127.0.0.1:${data.port}` : "";
+      infoEl.classList.toggle("hidden", !data.version);
+    }
   }
 
   /* ================= list & selection ================= */
