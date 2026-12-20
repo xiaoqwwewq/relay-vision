@@ -1442,7 +1442,7 @@
       id: "auto-open-cb",
       onchange: (e) => saveAutoOpen(e.target.checked),
     });
-    autoOpenCb.checked = backupsData ? Boolean(backupsData.autoOpen) : true;
+    autoOpenCb.checked = backupsData ? Boolean(backupsData.autoOpen) : false;
     const autoOpenRow = el(
       "label",
       { class: "keep-row", style: "cursor:pointer" },
@@ -1451,7 +1451,7 @@
         "span",
         {},
         el("strong", { text: "启动时自动打开配置页面" }),
-        "：Kimi Code 启动或新会话首次拉起插件服务时，自动用默认浏览器打开本页面（30 分钟内重复启动不会重复弹窗；环境变量 RELAY_VISION_AUTO_OPEN=0 可强制关闭）。",
+        "：默认关闭。勾选后，Kimi Code 启动或新会话首次拉起插件服务时会自动用默认浏览器打开本页面（30 分钟内重复启动不会重复弹窗；环境变量 RELAY_VISION_AUTO_OPEN=0 可强制关闭）。",
       ),
     );
 
@@ -1631,7 +1631,7 @@
 
     const tip = el("div", {
       class: "tip-card",
-      text: "插件安装并 /reload 或新开会话后，插件服务会随 Kimi Code 启动，并在启动时自动用默认浏览器打开本页面；日常也可以直接收藏本页地址或双击桌面快捷方式。保存、删除、恢复等修改后需要 /reload 或新开会话才会在 Kimi Code 里生效。",
+      text: "插件安装并 /reload 或新开会话后，插件服务会随 Kimi Code 启动并提供本页面；默认不会自动弹出浏览器（如需启动时自动打开，可在「备份与恢复」里勾选“启动时自动打开配置页面”）。日常可以收藏本页地址、双击桌面快捷方式「Kimi Code中转模型配置」，或在 Kimi Code 里输入 /relay-vision:ui。保存、删除、恢复等修改后需要 /reload 或新开会话才会在 Kimi Code 里生效。",
     });
 
     const openSection = helpSection("一、打开配置页面（任选一种）", "页面只监听 127.0.0.1，仅本机可访问。", [
@@ -1643,9 +1643,9 @@
       cmdRow("~/.kimi-code/relay-vision-port", "端口记录文件（JSON）：包含 port / url / pid / version / reused，随时可查看当前服务地址。"),
     ]);
 
-    const autoOpenSection = helpSection("二、自动打开开关", "默认开启：插件服务启动时用默认浏览器打开本页面（30 分钟内重复启动不会重复弹窗）。", [
-      cmdRow("RELAY_VISION_AUTO_OPEN=0", "环境变量：设置为 0 可强制关闭启动自动打开。"),
-      cmdRow("~/.kimi-code/relay-vision-settings.json", '设置文件：{"backupKeep": 20, "autoOpen": true}；也可以在页面「备份与恢复」里勾选/取消“启动时自动打开配置页面”。'),
+    const autoOpenSection = helpSection("二、自动打开开关（可选，默认关闭）", "默认不会自动弹窗（包括启动、新会话、恢复/归档会话）。需要的话可在「备份与恢复」里勾选“启动时自动打开配置页面”，或修改设置文件。", [
+      cmdRow("~/.kimi-code/relay-vision-settings.json", '设置文件：{"backupKeep": 20, "autoOpen": false}；autoOpen 默认 false（关闭），可在页面「备份与恢复」里勾选开启（开启后 30 分钟内重复启动不会重复弹窗）。'),
+      cmdRow("RELAY_VISION_AUTO_OPEN=0", "环境变量：设置为 0 可强制关闭自动打开（即使设置里 autoOpen 为 true）。"),
     ]);
 
     const installSection = helpSection("三、安装与更新", "在 Kimi Code 里执行；安装或更新后需要 /reload 或新开会话生效。", [

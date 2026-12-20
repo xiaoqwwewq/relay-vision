@@ -26,7 +26,7 @@ Common context presets: 4096 (4K), 8192 (8K), 16384 (16K), 32768 (32K), 65536 (6
 
 Backups live in `~/.kimi-code/backups/` as `config.toml.<stamp>.<reason>.bak` with reason in `model-save`, `batch-update`, `delete`, `provider-edit`, `pre-restore` (older `config.toml.<stamp>.bak` files are shown as "legacy"). Only the most recent N backups are kept (default 20, configurable 1–500 in the page / settings file); the backup currently being restored is never pruned during the restore.
 
-By default the plugin service auto-opens the page in the default browser when it starts (cooldown 30 minutes; toggle `autoOpen` in the page, or set `RELAY_VISION_AUTO_OPEN=0` to disable). The page is always at `http://127.0.0.1:17321/` (or the next free port) while the plugin MCP server is running, so the user can also just bookmark it.
+Auto-open is **disabled by default** (`autoOpen = false`): nothing pops up on Kimi Code startup, new sessions or session restore/archive. Only when the user ticks "启动时自动打开配置页面" in the page (or sets `autoOpen: true` in the settings file) does the plugin service open the page in the default browser on startup (cooldown 30 minutes); `RELAY_VISION_AUTO_OPEN=0` forces it off. Do not enable auto-open on the user's behalf unless they explicitly ask for it. The page is always at `http://127.0.0.1:17321/` (or the next free port) while the plugin MCP server is running, so the user can also just bookmark it.
 
 ## Rules
 

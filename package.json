@@ -1,6 +1,6 @@
 {
   "name": "relay-vision",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "private": true,
   "type": "module",
   "description": "Kimi Code plugin: local web panel to configure multimodal capabilities, max_context_size, provider fields, batch edits, model deletion and backups/restore for custom relay models in config.toml.",
