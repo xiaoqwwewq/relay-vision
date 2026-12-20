@@ -33,7 +33,7 @@
 或使用打包好的 zip：
 
 ```
-/plugins install https://your-host/relay-vision-1.3.0.zip
+/plugins install https://your-host/relay-vision-1.3.1.zip
 ```
 
 或 GitHub 仓库：
@@ -162,11 +162,22 @@ capabilities = [ "tool_use", "thinking", "image_in" ]
 - 备份目录：`~/.kimi-code/backups/`（若设置了 `KIMI_CODE_HOME`，则是 `$KIMI_CODE_HOME/backups/`）
 - 保留策略与自动打开设置：`~/.kimi-code/relay-vision-settings.json`（如 `{ "backupKeep": 20, "autoOpen": true }`）
 - 自动打开节流时间戳：`~/.kimi-code/relay-vision-last-open`
+- 当前服务端口记录：`~/.kimi-code/relay-vision-port`（`{ port, url, pid, version, reused }`，服务退出时若自己是监听方会清理）
 - 也可以在命令行手动回滚：
 
 ```powershell
 Copy-Item ~/.kimi-code/backups/config.toml.2026-12-20T11-30-00-000Z.delete.bak ~/.kimi-code/config.toml -Force
 ```
+
+## 端口被占用了会怎样
+
+- 首选 `http://127.0.0.1:17321/`。启动时先探测这个端口：
+  - 如果上面跑着**同版本**的 relay-vision 配置页面（比如另一个 Kimi Code 会话已经启动了插件服务），直接**复用**它的地址，不会再起第二个 HTTP 服务；
+  - 如果被**其他程序**占用，或者上面是**旧版本**的 relay-vision 实例，自动顺延尝试 `17322`、`17323` … 一直到 `17341`；
+  - 如果 17321~17341 全被占用，就请操作系统分配一个临时空闲端口（端口号不固定，以 `open_config_ui` 返回的地址 / 自动弹出的浏览器地址为准）。
+- 实际地址会写在 `~/.kimi-code/relay-vision-port`（`{ port, url, pid, version, reused }`），也可以随时问 AI“打开中转模型多模态与上下文配置页面”拿到当前地址。
+- 也可以先用环境变量 `RELAY_VISION_PORT=18000` 指定起始端口（插件服务继承 Kimi Code 进程的环境变量）。
+- 更新插件后如果发现地址变成了 17322/17323：通常是旧版本会话留下的 relay-vision 实例还占着 17321。彻底退出并重启 Kimi Code（或结束旧会话）后，新版会重新占用 17321；新版之间会自动复用同一个地址，不再堆积。
 
 ## 安全说明
 
@@ -241,7 +252,7 @@ relay-vision/
 - **AI 说找不到 `open_config_ui` 工具**：插件安装后需要 `/reload` 或新会话；再检查 `/plugins mcp enable relay-vision relay-vision` 是否启用。
 - **提示 MCP 服务启动失败 / 找不到 node**：确认 `node --version` ≥ 18，并确保安装 Kimi Code 的用户 PATH 里能找到 `node`。
 - **每次都要手动启动太麻烦**：升级到 1.3.0 后，插件服务启动时会自动用默认浏览器打开页面（30 分钟内不重复弹）；也可以直接收藏 `http://127.0.0.1:17321/`，只要 Kimi Code 开着就能点开。不想自动弹可在「备份与恢复」里取消“启动时自动打开配置页面”，或设置 `RELAY_VISION_AUTO_OPEN=0`。
-- **页面打不开**：默认端口 17321 被占用时会顺延，请用 `/relay-vision:ui` 或问 AI 返回的实际地址；页面 token 每次服务启动都会更换，服务重启后刷新一下页面。
+- **页面打不开**：默认端口 17321 被占用时会顺延（同版本实例会复用，其他程序占用则依次尝试 17322~17341，全占满则用系统临时端口）；请用 `/relay-vision:ui`、等自动弹出，或问 AI 返回的实际地址；实际端口记录在 `~/.kimi-code/relay-vision-port`。页面 token 每次服务启动都会更换，服务重启后刷新一下页面。
 - **改了配置但发图仍被替换**：配置改动只在 `/reload` 或新会话后生效；另外确认上游中转接口本身真的支持 `image_url`（可用一张纯色测试图验证）。
 - **改完 provider 的 base_url 后连不上**：用备份恢复（页面“备份与恢复”里找到 `provider-edit` 之前的那份备份恢复，或恢复 `pre-restore`），然后 `/reload`。
 - **删错模型 / 改错上下文**：打开“备份与恢复”，把对应操作之前的备份恢复即可；恢复前系统会自动再备份当前配置，所以恢复后反悔也能再撤销。

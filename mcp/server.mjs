@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as cfg from "../lib/config.mjs";
 
-const VERSION = "1.3.0";
+const VERSION = "1.3.1";
 const AUTO_OPEN_COOLDOWN_MS = 30 * 60 * 1000;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(__dirname, "..");
@@ -72,31 +72,129 @@ function touchAutoOpenStamp() {
 
 let httpServer = null;
 let httpPort = null;
+let httpReused = false;
 let starting = null;
 
-function startHttp() {
-  if (httpServer && httpPort) return Promise.resolve(httpPort);
-  if (starting) return starting;
-  starting = new Promise((resolve, reject) => {
-    const base = Number(process.env.RELAY_VISION_PORT) || 17321;
-    const tryPort = (port, remaining) => {
-      const srv = http.createServer(handleHttp);
-      srv.once("error", (err) => {
-        if (err && err.code === "EADDRINUSE" && remaining > 0) {
-          tryPort(port + 1, remaining - 1);
-        } else {
-          starting = null;
-          reject(err);
-        }
-      });
-      srv.listen(port, "127.0.0.1", () => {
-        httpServer = srv;
-        httpPort = port;
-        starting = null;
-        resolve(port);
-      });
+function probeRelayVision(port, timeoutMs = 700) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (val) => {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        resolve(val);
+      }
     };
-    tryPort(base, 20);
+    const ac = new AbortController();
+    const timer = setTimeout(() => {
+      try {
+        ac.abort();
+      } catch {}
+      finish(null);
+    }, timeoutMs);
+    fetch(`http://127.0.0.1:${port}/api/health`, { signal: ac.signal })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.ok && data.name === "relay-vision") {
+          finish({ version: String(data.version || ""), pid: data.pid });
+        } else {
+          finish(null);
+        }
+      })
+      .catch(() => finish(null));
+  });
+}
+
+function tryListen(port) {
+  return new Promise((resolve) => {
+    const srv = http.createServer(handleHttp);
+    const onError = (err) => {
+      srv.removeListener("listening", onListening);
+      try {
+        srv.close();
+      } catch {}
+      if (err && (err.code === "EADDRINUSE" || err.code === "EACCES")) resolve(null);
+      else {
+        log("listen error:", err && err.message ? err.message : String(err));
+        resolve(null);
+      }
+    };
+    const onListening = () => {
+      srv.removeListener("error", onError);
+      resolve(srv);
+    };
+    srv.once("error", onError);
+    srv.once("listening", onListening);
+    srv.listen(port, "127.0.0.1");
+  });
+}
+
+function portFilePath() {
+  return path.join(cfg.getKimiHome(), "relay-vision-port");
+}
+
+function writePortFile(port, reused, ownerPid) {
+  try {
+    fs.mkdirSync(cfg.getKimiHome(), { recursive: true });
+    const info = {
+      port,
+      url: `http://127.0.0.1:${port}/`,
+      pid: ownerPid || process.pid,
+      version: VERSION,
+      reused: Boolean(reused),
+      updatedAt: new Date().toISOString(),
+    };
+    fs.writeFileSync(portFilePath(), `${JSON.stringify(info, null, 2)}\n`, "utf8");
+  } catch {}
+}
+
+function cleanupPortFile() {
+  try {
+    const info = JSON.parse(fs.readFileSync(portFilePath(), "utf8"));
+    if (info && info.pid === process.pid && !info.reused) fs.unlinkSync(portFilePath());
+  } catch {}
+}
+
+function startHttp() {
+  if (httpPort) return Promise.resolve(httpPort);
+  if (starting) return starting;
+  starting = (async () => {
+    const base = Number(process.env.RELAY_VISION_PORT) || 17321;
+    const maxOffset = 20;
+    const finalize = (port, reused, ownerPid) => {
+      httpPort = port;
+      httpReused = reused;
+      writePortFile(port, reused, ownerPid);
+      return port;
+    };
+    for (let offset = 0; offset <= maxOffset; offset++) {
+      const port = base + offset;
+      const existing = await probeRelayVision(port);
+      if (existing) {
+        if (existing.version === VERSION) {
+          log(`reusing existing relay-vision v${existing.version} UI on port ${port} (pid ${existing.pid})`);
+          return finalize(port, true, existing.pid);
+        }
+        log(`port ${port} is held by relay-vision v${existing.version} (pid ${existing.pid}), trying next port`);
+        continue;
+      }
+      const bound = await tryListen(port);
+      if (bound) {
+        httpServer = bound;
+        return finalize(port, false);
+      }
+      log(`port ${port} is occupied by another program, trying next port`);
+    }
+    log(`no free port in ${base}-${base + maxOffset}, asking the OS for an ephemeral port`);
+    const bound = await tryListen(0);
+    if (!bound) throw new Error("无法启动本地 HTTP 服务：没有可用端口");
+    httpServer = bound;
+    const actual = bound.address().port;
+    log(`ephemeral port assigned by OS: ${actual}`);
+    return finalize(actual, false);
+  })();
+  starting.catch(() => {
+    starting = null;
   });
   return starting;
 }
@@ -537,13 +635,15 @@ async function callTool(name, args) {
     const port = await startHttp();
     const url = `http://127.0.0.1:${port}/`;
     const opened = openInBrowser(url);
-    return [
+    const lines = [
       `中转模型多模态配置页面已就绪：${url}`,
       opened ? "已尝试用系统默认浏览器打开该页面。" : "请在浏览器中打开上面的地址（仅本机 127.0.0.1 可访问）。",
-      "",
-      "在页面左侧选中要配置的模型，勾选 图片输入 / 视频输入 / 音频输入、选择上下文大小后保存即可；只修改选中的目标。",
-      "保存后请执行 /reload 或新开会话使配置生效。",
-    ].join("\n");
+    ];
+    if (httpReused) lines.push("（复用了本机已运行的 relay-vision 配置页面实例，版本相同）");
+    lines.push("");
+    lines.push("在页面左侧选中要配置的模型，勾选 图片输入 / 视频输入 / 音频输入、选择上下文大小后保存即可；只修改选中的目标。");
+    lines.push("保存后请执行 /reload 或新开会话使配置生效。");
+    return lines.join("\n");
   }
   if (name === "list_models") {
     return summarizeState();
@@ -722,6 +822,7 @@ rl.on("close", () => {
     try {
       httpServer.close();
     } catch {}
+    cleanupPortFile();
   }
   process.exit(0);
 });
@@ -729,7 +830,7 @@ rl.on("close", () => {
 startHttp()
   .then((port) => {
     const url = `http://127.0.0.1:${port}/`;
-    log(`UI listening on ${url}`);
+    log(`UI ${httpReused ? "reused" : "listening"} at ${url}`);
     try {
       if (cfg.getSettings().autoOpen && !autoOpenDisabled() && !autoOpenRecently()) {
         const opened = openInBrowser(url);
