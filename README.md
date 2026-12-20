@@ -33,7 +33,7 @@
 或使用打包好的 zip：
 
 ```
-/plugins install https://your-host/relay-vision-1.4.0.zip
+/plugins install https://your-host/relay-vision-1.4.1.zip
 ```
 
 或 GitHub 仓库：
@@ -52,9 +52,11 @@
 
 ### 怎么知道当前是哪个地址/端口
 
+插件页面右上角有 **「启动与说明」** 按钮，点开就能看到：所有打开方式（自动打开 / 斜杠命令 / 对话 / 桌面快捷方式 / `open-ui` 命令 / 当前页面地址 / 端口文件）、自动打开开关、安装更新与管理命令、本地文件位置，每条命令旁边都有“复制”按钮。
+
 插件服务可能跑在 17321、17322 或系统临时端口上，不用记，用下面任意一种方式：
 
-- **双击 `open-ui.cmd`**（Windows，在插件目录；macOS/Linux 用 `./open-ui.sh`）：自动探测当前运行的 relay-vision 实例并打开默认浏览器。只想知道地址不打开浏览器：`node scripts/open-ui.mjs --print`
+- **双击桌面快捷方式 `Kimi Code中转模型配置`**（指向插件目录 `open-ui.cmd`；macOS/Linux 用 `./open-ui.sh`）：自动探测当前运行的 relay-vision 实例并打开默认浏览器。只想知道地址不打开浏览器：`node scripts/open-ui.mjs --print`
 - **看页面顶栏**：页面右上角直接显示 `v1.4.0 · 端口 17321`
 - **看状态文件**：`~/.kimi-code/relay-vision-port`，里面有 `{ port, url, pid, version }`
 - **问 AI / 命令**：`/relay-vision:ui` 或“打开中转模型多模态与上下文配置页面”，返回并自动打开实际地址

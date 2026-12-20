@@ -377,6 +377,7 @@
     else if (view.mode === "batch") renderBatchDetail();
     else if (view.mode === "provider") renderProviderDetail();
     else if (view.mode === "backups") renderBackupsDetail();
+    else if (view.mode === "help") renderHelpDetail();
     else detailEl.append(el("div", { class: "empty", text: "从左侧选择一个模型，或点击供应商名称进入批量设置。" }));
     detailEl.scrollTop = scrollTop;
   }
@@ -1560,6 +1561,131 @@
     }
   }
 
+  /* ================= help view ================= */
+
+  function copyToClipboard(text) {
+    const done = () => toast(`已复制：${text.length > 40 ? `${text.slice(0, 40)}…` : text}`);
+    const fallback = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.append(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        if (ok) done();
+        else toast("复制失败，请手动选择文本复制");
+      } catch {
+        toast("复制失败，请手动选择文本复制");
+      }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(fallback);
+        return;
+      }
+    } catch {}
+    fallback();
+  }
+
+  function cmdRow(cmd, desc) {
+    return el(
+      "div",
+      { class: "cmd-row" },
+      el("code", { class: "cmd-code", text: cmd }),
+      el("button", { type: "button", class: "btn ghost small", text: "复制", title: "复制到剪贴板", onclick: () => copyToClipboard(cmd) }),
+      desc ? el("div", { class: "cmd-desc", text: desc }) : null,
+    );
+  }
+
+  function helpSection(title, hint, rows) {
+    return el(
+      "div",
+      { class: "help-section" },
+      el("h3", { text: title }),
+      hint ? el("div", { class: "section-hint", text: hint }) : null,
+      el("div", { class: "cmd-list" }, ...rows),
+    );
+  }
+
+  function renderHelpDetail() {
+    const currentUrl = `${location.origin}/`;
+    const configPath = (state && state.configPath) || "~/.kimi-code/config.toml";
+    const backupsDir = (backupsData && backupsData.backupDir) || "~/.kimi-code/backups/";
+    const version = (state && state.version) || "";
+    const port = (state && state.port) || location.port || "";
+
+    const head = el(
+      "div",
+      { class: "detail-head" },
+      el(
+        "div",
+        {},
+        el("h2", { text: "启动与打开说明" }),
+        el("div", { class: "badges" }, el("span", { class: "tag official", text: "使用说明" }), version ? el("span", { class: "tag default", text: `v${version} · 端口 ${port}` }) : null),
+      ),
+      el("div", { class: "actions" }, el("button", { type: "button", class: "btn ghost", text: "备份与恢复", onclick: () => enterBackupsView() })),
+    );
+
+    const tip = el("div", {
+      class: "tip-card",
+      text: "插件安装并 /reload 或新开会话后，插件服务会随 Kimi Code 启动，并在启动时自动用默认浏览器打开本页面；日常也可以直接收藏本页地址或双击桌面快捷方式。保存、删除、恢复等修改后需要 /reload 或新开会话才会在 Kimi Code 里生效。",
+    });
+
+    const openSection = helpSection("一、打开配置页面（任选一种）", "页面只监听 127.0.0.1，仅本机可访问。", [
+      cmdRow("/relay-vision:ui", "在 Kimi Code 对话框输入该斜杠命令：自动用默认浏览器打开本页面，并在对话里返回当前地址。"),
+      cmdRow("打开中转模型多模态与上下文配置页面", "直接对 Kimi Code 里的 AI 说这句话，也会调用 open_config_ui 弹出页面。"),
+      cmdRow("Kimi Code中转模型配置", "双击桌面上的快捷方式（或插件目录的 open-ui.cmd）：自动探测当前运行中的 relay-vision 实例并打开浏览器。"),
+      cmdRow("node scripts/open-ui.mjs --print", "在插件目录执行：只打印当前实际地址（如 http://127.0.0.1:17321/），不打开浏览器。"),
+      cmdRow(currentUrl, "当前页面地址，可收藏。默认端口 17321；同版本实例自动复用，旧版本会被接管；被其他程序占用时自动顺延 17322~17341，全被占用则用系统临时端口。"),
+      cmdRow("~/.kimi-code/relay-vision-port", "端口记录文件（JSON）：包含 port / url / pid / version / reused，随时可查看当前服务地址。"),
+    ]);
+
+    const autoOpenSection = helpSection("二、自动打开开关", "默认开启：插件服务启动时用默认浏览器打开本页面（30 分钟内重复启动不会重复弹窗）。", [
+      cmdRow("RELAY_VISION_AUTO_OPEN=0", "环境变量：设置为 0 可强制关闭启动自动打开。"),
+      cmdRow("~/.kimi-code/relay-vision-settings.json", '设置文件：{"backupKeep": 20, "autoOpen": true}；也可以在页面「备份与恢复」里勾选/取消“启动时自动打开配置页面”。'),
+    ]);
+
+    const installSection = helpSection("三、安装与更新", "在 Kimi Code 里执行；安装或更新后需要 /reload 或新开会话生效。", [
+      cmdRow("/plugins install E:\\测试\\atomdns\\relay-vision", "从本地目录安装或更新插件（重新复制到 managed 目录）。"),
+      cmdRow("/plugins install https://github.com/xiaoqwwewq/relay-vision", "从 GitHub 安装或更新；分享给别人时让对方执行这一条即可（需要本机有 Node.js 18+）。"),
+      cmdRow("/reload", "重新加载插件与配置；保存/删除/恢复配置后也需要执行，或新开会话。"),
+      cmdRow("/plugins mcp enable relay-vision relay-vision", "手动启用插件的 MCP 服务（一般默认已启用，找不到 open_config_ui 工具时检查）。"),
+    ]);
+
+    const manageSection = helpSection("四、插件管理", "", [
+      cmdRow("/plugins info relay-vision", "查看插件详情与诊断信息。"),
+      cmdRow("/plugins", "打开插件管理器（Installed / Official / Curated / Custom）。"),
+      cmdRow("/plugins disable relay-vision", "暂时停用插件（停止 MCP 服务与页面）。"),
+      cmdRow("/plugins remove relay-vision", "卸载插件。"),
+    ]);
+
+    const files = el("dl", { class: "info-grid" });
+    const addInfo = (label, value) => files.append(el("dt", { text: label }), el("dd", { text: value }));
+    addInfo("config.toml", configPath);
+    addInfo("备份目录", backupsDir);
+    addInfo("设置文件", "~/.kimi-code/relay-vision-settings.json（backupKeep / autoOpen）");
+    addInfo("端口记录", "~/.kimi-code/relay-vision-port");
+    addInfo("桌面快捷方式", `Kimi Code中转模型配置 → 插件目录 open-ui.cmd`);
+    addInfo("GitHub 仓库", "https://github.com/xiaoqwwewq/relay-vision");
+
+    const filesSection = el("div", { class: "help-section" }, el("h3", { text: "五、本地文件位置" }), files);
+
+    const children = [head, tip, openSection, autoOpenSection, installSection, manageSection, filesSection];
+    detailEl.append(el("div", { class: "card" }, ...children));
+  }
+
+  function enterHelpView() {
+    view = { mode: "help" };
+    lastResult = null;
+    lastError = "";
+    renderList();
+    detailEl.scrollTop = 0;
+    renderDetail();
+  }
+
   /* ================= reload / refresh / init ================= */
 
   async function reloadState({ resetDraft = true } = {}) {
@@ -1620,6 +1746,7 @@
   relayOnlyEl.addEventListener("change", renderList);
   $("#refresh-btn").addEventListener("click", refresh);
   $("#backups-btn").addEventListener("click", enterBackupsView);
+  $("#help-btn").addEventListener("click", enterHelpView);
   $("#batch-btn").addEventListener("click", openSelectionBatch);
   $("#clear-selection-btn").addEventListener("click", () => {
     selection.clear();

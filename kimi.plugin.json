@@ -1,7 +1,7 @@
 {
   "$schema": "https://kimi.com/schemas/kimi.plugin.schema.json",
   "name": "relay-vision",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Local web panel for custom relay models in Kimi Code config.toml: per-model multimodal capabilities and max_context_size with presets, provider field editing (base_url/type/display_name/api_key masked), batch editing, model deletion, automatic backups with whole-file restore and retention, and auto-open in the default browser.",
   "keywords": [
     "vision",

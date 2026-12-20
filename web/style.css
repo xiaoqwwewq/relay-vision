@@ -1246,3 +1246,64 @@ body {
   color: var(--ok);
   border-color: #bfe8d4;
 }
+
+/* ===== v1.4.1: help page ===== */
+.help-section {
+  margin-top: 22px;
+}
+
+.help-section h3 {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.cmd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cmd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.cmd-code {
+  flex: 1;
+  min-width: 200px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--text);
+  background: #f6f8fc;
+  border: 1px solid var(--border);
+  padding: 5px 9px;
+  border-radius: 6px;
+  word-break: break-all;
+  white-space: pre-wrap;
+  user-select: all;
+}
+
+.cmd-desc {
+  width: 100%;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.tip-card {
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  border: 1px solid #d3daff;
+  color: #263cae;
+  font-size: 12.5px;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
