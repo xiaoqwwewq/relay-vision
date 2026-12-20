@@ -1,0 +1,16 @@
+{
+  "displayName": "Relay Model Vision, Context & Backup Config",
+  "shortDescription": "Local web panel: configure multimodal capabilities and context size for relay models, edit provider fields, batch edit/delete models, with automatic backups and one-click restore",
+  "longDescription": "Kimi Code sends images only when a model's capabilities include image_in and limits context by max_context_size; custom relay providers are defined under [providers.<id>] in config.toml.\n\nThis plugin starts a local web panel on 127.0.0.1:\n- Single model: toggle image_in / video_in / audio_in and set max_context_size from presets (4K to 1M) or a custom value.\n- Per-provider batch: click a provider name, pick any subset of models, batch-update context size and capabilities.\n- Delete models: single or batch with confirmation (the default model cannot be deleted).\n- Provider settings: view and edit a custom provider's display_name / type / base_url / api_key (api_key is masked; leave blank to keep it).\n- Backups & restore: config.toml is backed up automatically before every save, batch edit, deletion, provider edit and restore. The page lists backups, lets you roll the whole config.toml back to any backup (the current config is backed up first), delete backups manually, and set how many recent backups to keep.\n\nEvery change applies only to the models or provider you explicitly select in the page. Run /reload or start a new session after saving.",
+  "developerName": "relay-vision contributors",
+  "tryPrompts": [
+    "Open the relay model vision and context config page",
+    "List backups and restore config.toml to the previous version"
+  ],
+  "mcpOverrides": {
+    "relay-vision": {
+      "displayName": "Relay Model Vision, Context & Backup Config",
+      "description": "Local config panel: single/batch capability and context edits, provider editing, model deletion, backups and restore"
+    }
+  }
+}

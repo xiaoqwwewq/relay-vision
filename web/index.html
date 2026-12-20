@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="__CSRF_TOKEN__">
+<title>中转模型多模态与上下文配置</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">RV</div>
+    <div>
+      <h1>中转模型多模态与上下文配置</h1>
+      <p class="sub">手动配置指定模型的 多模态输入 与 上下文大小（max_context_size）</p>
+    </div>
+  </div>
+  <div class="top-meta">
+    <span id="config-path" class="chip" title="config.toml 路径"></span>
+    <button id="backups-btn" class="btn ghost" type="button">备份与恢复</button>
+    <button id="refresh-btn" class="btn ghost" type="button">刷新</button>
+  </div>
+</header>
+<div id="banner" class="banner hidden"></div>
+<main class="layout">
+  <aside class="sidebar">
+    <div class="side-controls">
+      <input id="search" type="search" placeholder="搜索 provider / 模型别名…" autocomplete="off">
+      <label class="check inline"><input id="relay-only" type="checkbox"> 只看中转 provider</label>
+    </div>
+    <div id="model-list" class="model-list"></div>
+    <div id="selection-bar" class="selection-bar hidden">
+      <span id="selection-count" class="selection-count">已选 0 个模型</span>
+      <div class="selection-actions">
+        <button id="batch-btn" class="btn primary small" type="button">批量设置</button>
+        <button id="clear-selection-btn" class="btn ghost small" type="button">清空</button>
+      </div>
+    </div>
+  </aside>
+  <section id="detail" class="detail">
+    <div class="empty">从左侧选择一个模型，或点击供应商名称进入批量设置。</div>
+  </section>
+</main>
+<div id="toast" class="toast hidden"></div>
+<div id="modal-root"></div>
+<script src="/app.js"></script>
+</body>
+</html>
