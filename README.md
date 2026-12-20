@@ -33,7 +33,7 @@
 或使用打包好的 zip：
 
 ```
-/plugins install https://your-host/relay-vision-1.4.1.zip
+/plugins install https://your-host/relay-vision-1.4.2.zip
 ```
 
 或 GitHub 仓库：

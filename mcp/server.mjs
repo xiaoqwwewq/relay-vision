@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as cfg from "../lib/config.mjs";
 
-const VERSION = "1.4.1";
+const VERSION = "1.4.2";
 const AUTO_OPEN_COOLDOWN_MS = 30 * 60 * 1000;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(__dirname, "..");
